@@ -31,17 +31,17 @@ void saveWindowDecorationsToAssets(const QStringList &windowDecorationsButtonsIm
             QFile(destination).remove();
             QFile(buttonImagePath).copy(buttonImagePath, destination);
         }
-
-        for (const auto &buttonImagePath : windowDecorationsButtonsImages) {
-            QFile(buttonImagePath).remove();
-        }
+    }
+    for (const auto &buttonImagePath : windowDecorationsButtonsImages) {
+        QFile(buttonImagePath).remove();
     }
 }
 
 void addWindowDecorationsCssFile()
 {
     for (auto gtkVersion : Utils::s_gtkVersions) {
-        QFile windowDecorationsCss{QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("/themes/Breeze/window_decorations.css"))};
+        QFile windowDecorationsCss{
+            QStandardPaths::locate(QStandardPaths::GenericDataLocation, QString("/themes/Breeze/window_decorations%1.css").arg(gtkVersion))};
 
         auto windowDecorationsDestination = Utils::configDirPath(gtkVersion) + QStringLiteral("/window_decorations.css");
 
@@ -121,12 +121,14 @@ void setCustomClientSideDecorations(const QStringList &windowDecorationsButtonsI
 {
     saveWindowDecorationsToAssets(windowDecorationsButtonsImages);
     addWindowDecorationsCssFile();
+    setImportStatement(4, QByteArrayLiteral("@import 'window_decorations.css';"), true);
     addGtkModule(QStringLiteral("window-decorations-gtk-module"));
 }
 
 void disableCustomClientSideDecorations()
 {
     removeWindowDecorationsCSS();
+    setImportStatement(4, QByteArrayLiteral("@import 'window_decorations.css';"), false);
 }
 
 void enableAdwaitaColors()

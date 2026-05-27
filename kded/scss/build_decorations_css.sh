@@ -19,12 +19,14 @@ build_and_install_decorations_css() {
   INSTALL_DIR="$1"
 
   # Build
-  build_sass "window_decorations.scss" "${BUILD_DIR}/window_decorations.css"
+  build_sass "window_decorations3.scss" "${BUILD_DIR}/window_decorations3.css"
+  build_sass "window_decorations4.scss" "${BUILD_DIR}/window_decorations4.css"
   build_sass "adwaita_colors.scss"     "${BUILD_DIR}/adwaita_colors.css"
 
   # Install
   mkdir -p "${INSTALL_DIR}"
-  mv -f "${BUILD_DIR}/window_decorations.css" "${INSTALL_DIR}"
+  mv -f "${BUILD_DIR}/window_decorations3.css" "${INSTALL_DIR}"
+  mv -f "${BUILD_DIR}/window_decorations4.css" "${INSTALL_DIR}"
   mv -f "${BUILD_DIR}/adwaita_colors.css"     "${INSTALL_DIR}"
 }
 

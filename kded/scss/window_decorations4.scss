@@ -1,0 +1,48 @@
+// SPDX-FileCopyrightText: 2026 Kylie C <kyliepc@proton.me>
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+@charset "UTF-8";
+
+$buttons: ('close', 'maximize', 'minimize');
+
+$states: (
+        '':                 'normal',
+        ':hover':           'hover',
+        ':active':          'active',
+        ':backdrop':        'backdrop-normal',
+        ':backdrop:hover':  'backdrop-hover',
+        ':backdrop:active': 'backdrop-active',
+);
+
+windowcontrols button {
+    background-image: none;
+
+    @each $pseudo, $state in $states {
+        @each $btn in $buttons {
+            &.#{$btn}#{$pseudo} image {
+                background-image: url('assets/#{$btn}-#{$state}.svg');
+            }
+        }
+        .maximized & {
+            &.maximize#{$pseudo} image {
+                background-image: url('assets/maximized-#{$state}.svg');
+            }
+        }
+    }
+}
+windowcontrols button image {
+    min-width: 20px; // Maybe extract size and spacing from window decorations.
+    min-height: 20px;
+    // libadwaita rounds and pads the image
+    padding: 0;
+    border-radius: 0;
+
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+
+    background-color: transparent;
+    background-image: none;
+    color: transparent;
+    box-shadow: none;
+}

@@ -1,6 +1,6 @@
-set(SOURCES "window_decorations.scss" "adwaita_colors.scss" "build_decorations_css.sh")
+set(SOURCES "window_decorations3.scss" "window_decorations4.scss" "adwaita_colors.scss" "build_decorations_css.sh")
 set(DECORATIONS_CSS_PATH "${PROJECT_BINARY_DIR}/kded/scss")
-set(CSS_OUTPUT "${DECORATIONS_CSS_PATH}/window_decorations.css" "${DECORATIONS_CSS_PATH}/adwaita_colors.css")
+set(CSS_OUTPUT "${DECORATIONS_CSS_PATH}/window_decorations3.css" "${DECORATIONS_CSS_PATH}/window_decorations4.css" "${DECORATIONS_CSS_PATH}/adwaita_colors.css")
 
 add_custom_command(
     OUTPUT ${CSS_OUTPUT}

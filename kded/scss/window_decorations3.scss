@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+
+@charset "UTF-8";
+
+$buttons: ('close', 'maximize', 'minimize');
+
+$states: (
+        '':                 'normal',
+        ':hover':           'hover',
+        ':active':          'active',
+        ':backdrop':        'backdrop-normal',
+        ':backdrop:hover':  'backdrop-hover',
+        ':backdrop:active': 'backdrop-active',
+);
+
+headerbar, .titlebar {
+    button.titlebutton {
+        @each $pseudo, $state in $states {
+            @each $btn in $buttons {
+                &.#{$btn}#{$pseudo} {
+                    background-image: url('assets/#{$btn}-#{$state}.svg');
+                }
+            }
+            .maximized & {
+                &.maximize#{$pseudo} {
+                    background-image: url('assets/maximized-#{$state}.svg');
+                }
+            }
+        }
+        background-size: 20px; // Maybe extract size and spacing from window decorations.
+        background-repeat: no-repeat;
+        background-position: center;
+        background-color: transparent;
+        box-shadow: none;
+        & image { color: transparent; }
+    }
+}
