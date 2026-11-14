@@ -48,7 +48,7 @@ void GtkConfigXSettings::setGtk2Theme(const QString &themeName, const bool prefe
 
 void GtkConfigXSettings::setFont() const
 {
-    const QString configFontName = configValueProvider->fontName(false);
+    const QString configFontName = configValueProvider->fontName();
     XSettingsEditor::setValue(QStringLiteral("Gtk/FontName"), configFontName);
 }
 

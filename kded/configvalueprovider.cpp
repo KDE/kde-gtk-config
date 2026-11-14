@@ -23,6 +23,7 @@
 
 #include "configvalueprovider.h"
 #include "decorationpainter.h"
+#include "fontdescription.h"
 
 constexpr int MAX_GDK_SCALE = 5;
 
@@ -39,7 +40,7 @@ ConfigValueProvider::ConfigValueProvider()
 {
 }
 
-QString ConfigValueProvider::fixedName(const bool isGsettingsFormat) const
+QString ConfigValueProvider::fixedName() const
 {
     static const QFont defaultFixed(QStringLiteral("Hack"), 10);
 
@@ -47,11 +48,10 @@ QString ConfigValueProvider::fixedName(const bool isGsettingsFormat) const
     QString fixedAsString = configGroup.readEntry(QStringLiteral("fixed"), defaultFixed.toString());
     static QFont font;
     font.fromString(fixedAsString);
-    const QString fontStyle = fontStyleHelper(font);
-    return font.family() + (isGsettingsFormat ? " " : QStringLiteral(", ")) + fontStyle + (fontStyle.isEmpty() ? QStringLiteral("") : QStringLiteral(" ")) + QString::number(font.pointSize());
+    return pangoFontName(font);
 }
 
-QString ConfigValueProvider::fontName(const bool isGsettingsFormat) const
+QString ConfigValueProvider::fontName() const
 {
     static const QFont defaultFont(QStringLiteral("Noto Sans"), 10);
 
@@ -59,67 +59,7 @@ QString ConfigValueProvider::fontName(const bool isGsettingsFormat) const
     QString fontAsString = configGroup.readEntry(QStringLiteral("font"), defaultFont.toString());
     static QFont font;
     font.fromString(fontAsString);
-    const QString fontStyle = fontStyleHelper(font);
-    return font.family() + (isGsettingsFormat ? " " : QStringLiteral(", ")) + fontStyle + (fontStyle.isEmpty() ? QStringLiteral("") : QStringLiteral(" ")) + QString::number(font.pointSize());
-}
-
-QString ConfigValueProvider::fontStyleHelper(const QFont &font) const
-{
-    // BUG: 333146
-    // Since Qt sometimes gives us wrong font style name,
-    // we ought to use this big helper function to construct
-    // the style ourselves. Some fonts will not work
-    auto weight = font.weight();
-    QString result;
-    if (weight > QFont::Normal) {
-        if (weight >= QFont::Black) {
-            result = QStringLiteral("Black");
-        } else if (weight >= QFont::ExtraBold) {
-            result = QStringLiteral("Ultra-Bold");
-        } else if (weight >= QFont::Bold) {
-            result = QStringLiteral("Bold");
-        } else if (weight >= QFont::DemiBold) {
-            result = QStringLiteral("Semi-Bold");
-        } else if (weight >= QFont::Medium) {
-            result = QStringLiteral("Medium");
-        }
-    } else {
-        if (weight <= QFont::Thin) {
-            result = QStringLiteral("Thin");
-        } else if (weight <= QFont::ExtraLight) {
-            result = QStringLiteral("Ultra-Light");
-        } else if (weight <= QFont::Light) {
-            result = QStringLiteral("Light");
-        }
-    }
-
-    auto style = font.style();
-    if (style == QFont::StyleItalic) {
-        result += QLatin1Char(' ') + QStringLiteral("Italic");
-    } else if (style == QFont::StyleOblique) {
-        result += QLatin1Char(' ') + QStringLiteral("Oblique");
-    }
-
-    auto stretch = font.stretch();
-    if (stretch == QFont::UltraCondensed) {
-        result += QLatin1Char(' ') + QStringLiteral("UltraCondensed");
-    } else if (stretch == QFont::ExtraCondensed) {
-        result += QLatin1Char(' ') + QStringLiteral("ExtraCondensed");
-    } else if (stretch == QFont::Condensed) {
-        result += QLatin1Char(' ') + QStringLiteral("Condensed");
-    } else if (stretch == QFont::SemiCondensed) {
-        result += QLatin1Char(' ') + QStringLiteral("SemiCondensed");
-    } else if (stretch == QFont::SemiExpanded) {
-        result += QLatin1Char(' ') + QStringLiteral("SemiExpanded");
-    } else if (stretch == QFont::Expanded) {
-        result += QLatin1Char(' ') + QStringLiteral("Expanded");
-    } else if (stretch == QFont::ExtraExpanded) {
-        result += QLatin1Char(' ') + QStringLiteral("ExtraExpanded");
-    } else if (stretch == QFont::UltraExpanded) {
-        result += QLatin1Char(' ') + QStringLiteral("UltraExpanded");
-    }
-
-    return result.simplified();
+    return pangoFontName(font);
 }
 
 QString ConfigValueProvider::iconThemeName() const

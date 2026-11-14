@@ -7,6 +7,7 @@ set(gtkconfig_SRCS
     gtkconfig.cpp
     gsd-manager/gsd-manager.cpp
     configvalueprovider.cpp
+    fontdescription.cpp
 )
 
 qt_add_dbus_adaptor(gtkconfig_SRCS

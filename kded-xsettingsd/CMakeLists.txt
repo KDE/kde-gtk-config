@@ -8,6 +8,7 @@ target_sources(gtkconfig_xsettings
   PRIVATE
     gtkconfig-xsettings.cpp
     ../kded/configvalueprovider.cpp
+    ../kded/fontdescription.cpp
     ../kded/config_editor/xsettings.cpp
     ../kded/config_editor/settings_ini.cpp
     ../kded/config_editor/utils.cpp

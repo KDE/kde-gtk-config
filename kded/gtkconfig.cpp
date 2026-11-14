@@ -165,17 +165,16 @@ void GtkConfig::reloadGtkTheme() const
 
 void GtkConfig::setFixed() const
 {
-    const QString configfixedName = configValueProvider->fixedName(true);
+    const QString configfixedName = configValueProvider->fixedName();
     GSettingsEditor::setValue("monospace-font-name", configfixedName);
 }
 
 void GtkConfig::setFont() const
 {
-    const QString configFontName = configValueProvider->fontName(false);
-    const QString configFontNameGsettings = configValueProvider->fontName(true);
+    const QString configFontName = configValueProvider->fontName();
     Gtk2ConfigEditor::setValue(QStringLiteral("gtk-font-name"), configFontName);
-    GSettingsEditor::setValue("document-font-name", configFontNameGsettings);
-    GSettingsEditor::setValue("font-name", configFontNameGsettings);
+    GSettingsEditor::setValue("document-font-name", configFontName);
+    GSettingsEditor::setValue("font-name", configFontName);
     SettingsIniEditor::setValue(QStringLiteral("gtk-font-name"), configFontName);
 }
 

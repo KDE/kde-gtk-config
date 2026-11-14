@@ -28,6 +28,9 @@ include(KDEGitCommitHooks)
 include(ECMQtDeclareLoggingCategory)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED NO_MODULE COMPONENTS DBus Svg)
+if(BUILD_TESTING)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED NO_MODULE COMPONENTS Test)
+endif()
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS ColorScheme CoreAddons Config GuiAddons DBusAddons WindowSystem)
 find_package(PkgConfig REQUIRED)
 find_package(KDecoration3 REQUIRED)
@@ -67,6 +70,10 @@ add_subdirectory(kconf_update)
 add_subdirectory(color-reload-module)
 add_subdirectory(window-decorations-reload-module)
 add_subdirectory(menubar-hover-module)
+
+if(BUILD_TESTING)
+    add_subdirectory(autotests)
+endif()
 
 ecm_qt_install_logging_categories(
     EXPORT KDE_GTK_CONFIG

@@ -18,8 +18,8 @@ class ConfigValueProvider
 public:
     ConfigValueProvider();
 
-    QString fixedName(const bool isGsettingsFormat) const;
-    QString fontName(const bool isGsettingsFormat) const;
+    QString fixedName() const;
+    QString fontName() const;
     QString iconThemeName() const;
     QString cursorThemeName() const;
     QString soundThemeName() const;
@@ -48,7 +48,6 @@ public:
     double x11GlobalScaleFactor() const;
 
 private:
-    QString fontStyleHelper(const QFont &font) const;
     QString windowDecorationButtonsOrderInGtkNotation(const QString &kdeConfigValue) const;
     QString currentWindowDecorationPluginPath() const;
 
