@@ -449,6 +449,7 @@ QMap<QString, QColor> ConfigValueProvider::colors() const
 
         {"link_color_breeze", csc["active"]["view"].foreground(KCS::LinkText).color()},
         {"link_visited_color_breeze", csc["active"]["view"].foreground(KCS::VisitedText).color()},
+        {"placeholder_text_color_breeze", csc["active"]["view"].foreground(KCS::InactiveText).color()},
 
         {"tooltip_text_breeze", tooltipForegroundColor},
         {"tooltip_background_breeze", tooltipBackgroundColor},
