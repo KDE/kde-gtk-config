@@ -33,6 +33,10 @@ find_package(GSettingSchemas REQUIRED)
 find_package(Sass REQUIRED)
 find_package(XSettingsd)
 
+if(KF6_VERSION VERSION_GREATER_EQUAL "6.33.0")
+    add_definitions(-DQT_NO_QPAIR)
+endif()
+
 pkg_check_modules(GTK+3 REQUIRED IMPORTED_TARGET gtk+-3.0)
 pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
 pkg_check_modules(GLib2 REQUIRED IMPORTED_TARGET glib-2.0)
