@@ -10,6 +10,8 @@ set(KDE_COMPILERSETTINGS_LEVEL "5.82")
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+option(BUILD_GTK4_PREVIEW "Build the GTK4 theme previewer" ON)
+
 find_package(ECM ${KF6_MIN_VERSION} REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules" ${ECM_MODULE_PATH})
 
@@ -38,7 +40,6 @@ if(KF6_VERSION VERSION_GREATER_EQUAL "6.33.0")
 endif()
 
 pkg_check_modules(GTK+3 REQUIRED IMPORTED_TARGET gtk+-3.0)
-pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
 pkg_check_modules(GLib2 REQUIRED IMPORTED_TARGET glib-2.0)
 pkg_check_modules(GObject REQUIRED IMPORTED_TARGET gobject-2.0)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
@@ -56,7 +57,10 @@ set_package_properties(Sass PROPERTIES
     PURPOSE "Required for building a modification, that allows Breeze GTK to change it's window decorations' appearance"
 )
 
-add_subdirectory(preview)
+if(BUILD_GTK4_PREVIEW)
+    pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET gtk4)
+    add_subdirectory(preview)
+endif()
 add_subdirectory(kded)
 add_subdirectory(kded-xsettingsd)
 add_subdirectory(kconf_update)
