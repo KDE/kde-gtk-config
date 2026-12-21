@@ -338,6 +338,10 @@ void GtkConfig::onKdeglobalsSettingsChange(const KConfigGroup &group, const QByt
         if (names.contains(QByteArrayLiteral("ColorizeAdwaita"))) {
             setColorizeAdwaita();
         }
+    } else if (group.name() == QStringLiteral("GTK")) {
+        if (names.contains(QByteArrayLiteral("gtkTheme"))) {
+            setGtkTheme(group.readEntry("gtkTheme", QStringLiteral("Breeze")));
+        }
     } else if (group.name() == QStringLiteral("Icons")) {
         if (names.contains(QByteArrayLiteral("Theme"))) {
             setIconTheme();
