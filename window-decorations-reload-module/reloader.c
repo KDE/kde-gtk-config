@@ -7,6 +7,7 @@
 #include <gdk/gdk.h>
 #include <gio/gio.h>
 #include <glib.h>
+#include <gmodule.h>
 #include <gtk/gtk.h>
 
 #define UNUSED(x) (void)(x)
@@ -40,6 +41,22 @@ __attribute__((visibility("default"))) void gtk_module_init(gint *argc, gchar **
     g_signal_connect(gtk_settings_get_default(), "notify::gtk-theme-name", G_CALLBACK(theme_changed), NULL);
 
     reload_css_provider();
+}
+
+__attribute__((visibility("default"))) void g_module_unload(GModule *module)
+{
+    UNUSED(module);
+
+    GtkSettings *settings = gtk_settings_get_default();
+    if (settings) {
+        g_signal_handlers_disconnect_by_func(settings, (gpointer)theme_changed, NULL);
+    }
+    g_signal_handlers_disconnect_by_func(window_decorations_css_monitor, (gpointer)manage_css_provider, NULL);
+
+    g_clear_object(&window_decorations_css_monitor);
+    g_clear_object(&window_decorations_css_file);
+    g_clear_pointer(&window_decorations_css_path, g_free);
+    remove_css_provider();
 }
 
 void manage_css_provider(GFileMonitor *monitor, GFile *file, GFile *other_file, GFileMonitorEvent event_type, gpointer user_data)
@@ -77,7 +94,10 @@ void remove_css_provider()
     if (!css_provider) {
         return;
     }
-    gtk_style_context_remove_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(css_provider));
+    GdkScreen *screen = gdk_screen_get_default();
+    if (screen) {
+        gtk_style_context_remove_provider_for_screen(screen, GTK_STYLE_PROVIDER(css_provider));
+    }
     g_clear_object(&css_provider);
 }
 
