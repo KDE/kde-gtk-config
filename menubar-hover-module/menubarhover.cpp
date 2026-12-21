@@ -11,13 +11,22 @@
  * themes can opt in to.
  */
 
+#include <gmodule.h>
 #include <gtk/gtk.h>
+
+#include <array>
 
 namespace
 {
 constexpr const char *hoverClass = "kde-menubar-hover";
 const GdkRGBA ProbeColor = {1, 0, 1, 1};
 GtkStyleContext *probeContext = nullptr;
+
+struct EmissionHook {
+    guint signalId;
+    gulong hookId;
+};
+std::array<EmissionHook, 4> hooks;
 
 GtkWidget *menuBarItem(const GValue *value)
 {
@@ -46,13 +55,16 @@ void clearHover(GtkWidget *item)
     gtk_style_context_remove_class(gtk_widget_get_style_context(item), hoverClass);
 }
 
+template<std::size_t slot>
 void addHook(const char *signal, GType type, GSignalEmissionHook hook)
 {
-    g_signal_add_emission_hook(g_signal_lookup(signal, type), 0, hook, nullptr, nullptr);
+    const guint signalId = g_signal_lookup(signal, type);
+    std::get<slot>(hooks) = {signalId, g_signal_add_emission_hook(signalId, 0, hook, nullptr, nullptr)};
 }
 }
 
-extern "C" __attribute__((visibility("default"))) void gtk_module_init(gint *, gchar ***)
+extern "C" {
+__attribute__((visibility("default"))) void gtk_module_init(gint *, gchar ***)
 {
     // Signals can only be looked up once their classes exist
     g_type_class_ref(GTK_TYPE_WIDGET);
@@ -72,11 +84,11 @@ extern "C" __attribute__((visibility("default"))) void gtk_module_init(gint *, g
         }
         return TRUE;
     };
-    addHook("enter-notify-event", GTK_TYPE_WIDGET, pointerOver);
+    addHook<0>("enter-notify-event", GTK_TYPE_WIDGET, pointerOver);
     // There is no new enter event when a menu is closed with the pointer still over its item
-    addHook("motion-notify-event", GTK_TYPE_WIDGET, pointerOver);
+    addHook<1>("motion-notify-event", GTK_TYPE_WIDGET, pointerOver);
 
-    addHook("leave-notify-event", GTK_TYPE_WIDGET, [](GSignalInvocationHint *, guint, const GValue *values, gpointer) -> gboolean {
+    addHook<2>("leave-notify-event", GTK_TYPE_WIDGET, [](GSignalInvocationHint *, guint, const GValue *values, gpointer) -> gboolean {
         GtkWidget *item = menuBarItem(&values[0]);
         if (item) {
             clearHover(item);
@@ -84,7 +96,7 @@ extern "C" __attribute__((visibility("default"))) void gtk_module_init(gint *, g
         return TRUE;
     });
 
-    addHook("select", GTK_TYPE_MENU_ITEM, [](GSignalInvocationHint *, guint, const GValue *values, gpointer) -> gboolean {
+    addHook<3>("select", GTK_TYPE_MENU_ITEM, [](GSignalInvocationHint *, guint, const GValue *values, gpointer) -> gboolean {
         GtkWidget *item = menuBarItem(&values[0]);
         if (item) {
             const GtkCallback clear = [](GtkWidget *widget, gpointer) {
@@ -94,4 +106,16 @@ extern "C" __attribute__((visibility("default"))) void gtk_module_init(gint *, g
         }
         return TRUE;
     });
+}
+
+__attribute__((visibility("default"))) void g_module_unload(GModule *)
+{
+    for (const EmissionHook &hook : hooks) {
+        g_signal_remove_emission_hook(hook.signalId, hook.hookId);
+    }
+    g_clear_object(&probeContext);
+
+    g_type_class_unref(g_type_class_peek(GTK_TYPE_MENU_ITEM));
+    g_type_class_unref(g_type_class_peek(GTK_TYPE_WIDGET));
+}
 }
