@@ -8,11 +8,14 @@
 #include "gtkconfig.h"
 
 #include <KColorScheme>
+#include <KConfigGroup>
 #include <KPluginFactory>
 #include <KWindowSystem>
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDateTime>
+#include <QFile>
 #include <QFont>
 #include <QGuiApplication>
 #include <QTimer>
@@ -29,6 +32,27 @@
 
 K_PLUGIN_CLASS_WITH_JSON(GtkConfig, "gtkconfig.json")
 
+namespace
+{
+constexpr char a11ySchema[] = "org.gnome.desktop.a11y.interface";
+constexpr char highContrastRestoreKey[] = "HighContrastRestore";
+
+KConfigGroup stateGroup()
+{
+    return {KSharedConfig::openStateConfig(), QStringLiteral("GtkConfig")};
+}
+
+void restoreHighContrast()
+{
+    KConfigGroup state = stateGroup();
+    if (state.hasKey(highContrastRestoreKey)) {
+        GSettingsEditor::setValueNow("high-contrast", state.readEntry(highContrastRestoreKey, false), a11ySchema);
+        state.deleteEntry(highContrastRestoreKey);
+        state.sync();
+    }
+}
+}
+
 GtkConfig::GtkConfig(QObject *parent, const QVariantList &)
     : KDEDModule(parent)
     , configValueProvider(new ConfigValueProvider())
@@ -37,6 +61,8 @@ GtkConfig::GtkConfig(QObject *parent, const QVariantList &)
     , kcminputConfigWatcher(KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kcminputrc"))))
     , breezeConfigWatcher(KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("breezerc"))))
 {
+    restoreHighContrast();
+
     QDBusConnection dbus = QDBusConnection::sessionBus();
     dbus.registerService(QStringLiteral("org.kde.GtkConfig"));
     dbus.registerObject(QStringLiteral("/GtkConfig"), this, QDBusConnection::ExportScriptableSlots);
@@ -49,13 +75,34 @@ GtkConfig::GtkConfig(QObject *parent, const QVariantList &)
     connect(kwinConfigWatcher.data(), &KConfigWatcher::configChanged, this, &GtkConfig::onKWinSettingsChange);
     connect(kcminputConfigWatcher.data(), &KConfigWatcher::configChanged, this, &GtkConfig::onKCMInputSettingsChange);
     connect(breezeConfigWatcher.data(), &KConfigWatcher::configChanged, this, &GtkConfig::onBreezeSettingsChange);
+    dbus.connect(QString(),
+                 QStringLiteral("/KGlobalSettings"),
+                 QStringLiteral("org.kde.KGlobalSettings"),
+                 QStringLiteral("notifyChange"),
+                 this,
+                 SLOT(onGlobalSettingsChange(int, int)));
+
+    // Running while high-contrast is flipped by reloadGtkTheme, restores it if the portal never reports the flip
+    m_highContrastRestoreTimer = new QTimer(this);
+    m_highContrastRestoreTimer->setSingleShot(true);
+    m_highContrastRestoreTimer->setInterval(250);
+    connect(m_highContrastRestoreTimer, &QTimer::timeout, this, &restoreHighContrast);
+    dbus.connect(QStringLiteral("org.freedesktop.portal.Desktop"),
+                 QStringLiteral("/org/freedesktop/portal/desktop"),
+                 QStringLiteral("org.freedesktop.portal.Settings"),
+                 QStringLiteral("SettingChanged"),
+                 this,
+                 SLOT(onPortalSettingChange(QString, QString)));
 
     Gtk2ConfigEditor::removeLegacyStrings();
     applyAllSettings();
+    applyColorScheme();
 }
 
 GtkConfig::~GtkConfig()
 {
+    restoreHighContrast();
+
     QDBusConnection dbus = QDBusConnection::sessionBus();
     dbus.unregisterService(QStringLiteral("org.kde.GtkConfig"));
     dbus.unregisterObject(QStringLiteral("/GtkConfig"));
@@ -76,6 +123,13 @@ void GtkConfig::setGtk2Theme(const QString &themeName, const bool preferDarkThem
 
 void GtkConfig::setGtkTheme(const QString &themeName) const
 {
+    // Setting the current theme again reloads it
+    if (themeName == gtkTheme()) {
+        QTimer::singleShot(0, this, [this] {
+            reloadGtkTheme();
+        });
+    }
+
     setGtk2Theme(themeName, configValueProvider->preferDarkTheme());
     GSettingsEditor::setValue("gtk-theme", themeName);
     SettingsIniEditor::setValue(QStringLiteral("gtk-theme-name"), themeName);
@@ -88,6 +142,25 @@ void GtkConfig::setGtkTheme(const QString &themeName) const
 QString GtkConfig::gtkTheme() const
 {
     return SettingsIniEditor::value(QStringLiteral("gtk-theme-name"));
+}
+
+void GtkConfig::reloadGtkTheme() const
+{
+    // Cycling the high-contrast or color-scheme causes gtk to reload its theme
+    // toggling instantly through gettings can cause a race with the portal preventing the apps from seeing the change
+    // same thing can happen on the dark/light flip so we always call this.
+    if (!m_highContrastRestoreTimer->isActive()) {
+        const bool highContrast = GSettingsEditor::boolValue("high-contrast", a11ySchema);
+        KConfigGroup state = stateGroup();
+        state.writeEntry(highContrastRestoreKey, highContrast);
+        state.sync();
+        GSettingsEditor::setValueNow("high-contrast", !highContrast, a11ySchema);
+        m_highContrastRestoreTimer->start();
+    }
+    // bump the colors.css else firefox gets stuck.
+    if (QFile file(Utils::configDirPath(3) + QStringLiteral("/colors.css")); file.open(QIODevice::ReadOnly)) {
+        file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
+    }
 }
 
 void GtkConfig::setFixed() const
@@ -271,18 +344,22 @@ void GtkConfig::setTextScale() const
 
 void GtkConfig::setColors() const
 {
+    const QMap<QString, QColor> colors = configValueProvider->colors();
+    CustomCssEditor::setColors(colors);
+
     CustomCssEditor::addGtkModule(QStringLiteral("colorreload-gtk-module"));
     CustomCssEditor::addGtkModule(QStringLiteral("menubar-hover-gtk-module"));
 
     if (m_gsdManager) {
         m_gsdManager->modulesChanged();
     }
-    
-    // modulesChanged signal will take some time to reach a GTK app, so explicitly wait a moment
-    QTimer::singleShot(200, this, [this] {
-        const QMap<QString, QColor> colors = configValueProvider->colors();
-        CustomCssEditor::setColors(colors);
-    });
+}
+
+void GtkConfig::applyColorScheme() const
+{
+    setColors();
+    setWindowDecorationsAppearance(); // Decorations' color can depend on the current color scheme
+    setDarkThemePreference();
 }
 
 void GtkConfig::applyAllSettings() const
@@ -298,14 +375,31 @@ void GtkConfig::applyAllSettings() const
     setIconsInMenus();
     setToolbarStyle();
     setScrollbarBehavior();
-    setDarkThemePreference();
-    setWindowDecorationsAppearance();
     setWindowDecorationsButtonsOrder();
     setColorizeAdwaita();
     setEnableAnimations();
     setGlobalScale();
     setTextScale();
-    setColors();
+}
+
+void GtkConfig::onGlobalSettingsChange(int type, int arg) const
+{
+    Q_UNUSED(arg)
+    // Sent once the color scheme has been applied
+    constexpr int paletteChanged = 0; // KGlobalSettings::PaletteChanged
+    if (type == paletteChanged) {
+        KSharedConfig::openConfig()->reparseConfiguration();
+        applyColorScheme();
+        reloadGtkTheme();
+    }
+}
+
+void GtkConfig::onPortalSettingChange(const QString &group, const QString &key) const
+{
+    if (m_highContrastRestoreTimer->isActive() && group == QLatin1String("org.freedesktop.appearance") && key == QLatin1String("contrast")) {
+        m_highContrastRestoreTimer->stop();
+        restoreHighContrast();
+    }
 }
 
 void GtkConfig::onKdeglobalsSettingsChange(const KConfigGroup &group, const QByteArrayList &names) const
@@ -355,11 +449,6 @@ void GtkConfig::onKdeglobalsSettingsChange(const KConfigGroup &group, const QByt
         }
         if (names.contains(QByteArrayLiteral("font"))) {
             setFont();
-        }
-        if (names.contains(QByteArrayLiteral("ColorScheme")) || names.contains(QByteArrayLiteral("AccentColor"))) {
-            setColors();
-            setDarkThemePreference();
-            setWindowDecorationsAppearance(); // Decorations' color can depend on the current color scheme
         }
     } else if (group.name() == QStringLiteral("KScreen")) {
         if (names.contains(QByteArrayLiteral("ScaleFactor"))) {

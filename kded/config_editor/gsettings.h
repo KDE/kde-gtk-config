@@ -9,4 +9,6 @@ namespace GSettingsEditor
 {
 void setValue(const char *paramName, const QVariant &paramValue, const char *category = "org.gnome.desktop.interface");
 void setValueAsEnum(const char *paramName, int paramValue, const char *category = "org.gnome.desktop.interface");
+bool boolValue(const char *paramName, const char *category);
+void setValueNow(const char *paramName, bool paramValue, const char *category);
 }

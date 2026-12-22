@@ -16,6 +16,22 @@ namespace CustomCssEditor
 namespace
 {
 
+QByteArray readFile(const QString &path)
+{
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+// Writing unchanged files makes GTK reload them for nothing
+void writeIfChanged(const QString &path, const QByteArray &contents)
+{
+    if (readFile(path) != contents) {
+        if (QFile file(path); file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            file.write(contents);
+        }
+    }
+}
+
 void saveWindowDecorationsToAssets(const QStringList &windowDecorationsButtonsImages)
 {
     for (auto gtkVersion : Utils::s_gtkVersions) {
@@ -28,8 +44,7 @@ void saveWindowDecorationsToAssets(const QStringList &windowDecorationsButtonsIm
 
         for (const auto &buttonImagePath : windowDecorationsButtonsImages) {
             const QString destination = assetsFolder.path() + '/' + QFileInfo(buttonImagePath).fileName();
-            QFile(destination).remove();
-            QFile(buttonImagePath).copy(buttonImagePath, destination);
+            writeIfChanged(destination, readFile(buttonImagePath));
         }
     }
     for (const auto &buttonImagePath : windowDecorationsButtonsImages) {
@@ -52,20 +67,16 @@ void addWindowDecorationsCssFile()
 
 void setImportStatement(int gtkVersion, const QByteArray &statement, bool enabled)
 {
-    QFile gtkCss(Utils::configDirPath(gtkVersion) + QStringLiteral("/gtk.css"));
+    auto gtkCssPath = Utils::configDirPath(gtkVersion) + QStringLiteral("/gtk.css");
+    QByteArray gtkCssContents = readFile(gtkCssPath).trimmed();
 
-    if (gtkCss.open(QIODevice::ReadWrite)) {
-        QByteArray gtkCssContents = gtkCss.readAll();
-
-        if (!enabled) {
-            gtkCssContents.replace('\n' + statement, QByteArray()).replace(statement, QByteArray());
-        } else if (!gtkCssContents.contains(statement)) {
-            gtkCssContents.append('\n' + statement);
-        }
-
-        gtkCss.resize(0);
-        gtkCss.write(gtkCssContents);
+    if (!enabled) {
+        gtkCssContents.replace('\n' + statement, QByteArray()).replace(statement, QByteArray());
+    } else if (!gtkCssContents.contains(statement)) {
+        gtkCssContents.append('\n' + statement);
     }
+
+    writeIfChanged(gtkCssPath, gtkCssContents);
 }
 
 void removeWindowDecorationsCSS()
@@ -78,17 +89,16 @@ void removeWindowDecorationsCSS()
 
 void modifyColorsCssFile(const QMap<QString, QColor> &colorsDefinitions)
 {
-    for (auto gtkVersion : Utils::s_gtkVersions) {
-        QString colorsCssPath = Utils::configDirPath(gtkVersion) + QStringLiteral("/colors.css");
-        QFile colorsCss(colorsCssPath);
+    QByteArray colorsCss;
+    QTextStream colorsCssStream(&colorsCss);
+    for (auto it = colorsDefinitions.cbegin(); it != colorsDefinitions.cend(); it++) {
+        colorsCssStream << QStringLiteral("@define-color %1 %2;\n").arg(it.key(), it.value().name());
+    }
+    colorsCssStream.flush();
 
-        if (colorsCss.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            QTextStream colorsCssStream(&colorsCss);
-
-            for (auto it = colorsDefinitions.cbegin(); it != colorsDefinitions.cend(); it++) {
-                colorsCssStream << QStringLiteral("@define-color %1 %2;\n").arg(it.key(), it.value().name());
-            }
-        }
+    // GTK 4 first, it has no module to reload colors.css when it changes
+    for (const int gtkVersion : {4, 3}) {
+        writeIfChanged(Utils::configDirPath(gtkVersion) + QStringLiteral("/colors.css"), colorsCss);
     }
 }
 }
@@ -110,10 +120,10 @@ void addGtkModule(const QString &moduleName)
 
 void setColors(const QMap<QString, QColor> &colorsDefinitions)
 {
+    modifyColorsCssFile(colorsDefinitions);
     for (auto gtkVersion : Utils::s_gtkVersions) {
         setImportStatement(gtkVersion, QByteArrayLiteral("@import 'colors.css';"), true);
     }
-    modifyColorsCssFile(colorsDefinitions);
     // addGtkModule is called in GtkConfig::setColors
 }
 

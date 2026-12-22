@@ -13,6 +13,7 @@
 #include "configvalueprovider.h"
 
 class GSDManager;
+class QTimer;
 
 class Q_DECL_EXPORT GtkConfig : public KDEDModule
 {
@@ -46,6 +47,7 @@ public:
     void setColors() const;
 
     void applyAllSettings() const;
+    void applyColorScheme() const;
 
 public Q_SLOTS:
     Q_SCRIPTABLE void setGtkTheme(const QString &themeName) const;
@@ -55,6 +57,8 @@ public Q_SLOTS:
     void onKWinSettingsChange(const KConfigGroup &group, const QByteArrayList &names) const;
     void onKCMInputSettingsChange(const KConfigGroup &group, const QByteArrayList &names) const;
     void onBreezeSettingsChange(const KConfigGroup &group, const QByteArrayList &names) const;
+    void onGlobalSettingsChange(int type, int arg) const;
+    void onPortalSettingChange(const QString &group, const QString &key) const;
 
 private:
     QScopedPointer<ConfigValueProvider> configValueProvider;
@@ -63,6 +67,8 @@ private:
     KConfigWatcher::Ptr kcminputConfigWatcher;
     KConfigWatcher::Ptr breezeConfigWatcher;
     void setGtk2Theme(const QString &themeName, const bool preferDarkTheme) const;
+    void reloadGtkTheme() const;
+    QTimer *m_highContrastRestoreTimer = nullptr;
 
     GSDManager *m_gsdManager = nullptr;
 };

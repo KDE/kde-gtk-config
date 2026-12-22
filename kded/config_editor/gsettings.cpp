@@ -79,4 +79,25 @@ void setValueAsEnum(const char *paramName, int paramValue, const char *category)
 #endif
     }
 }
+
+bool boolValue(const char *paramName, const char *category)
+{
+    if (!checkParamExists(paramName, category)) {
+        return false;
+    }
+
+    g_autoptr(GSettings) gsettings = g_settings_new(category);
+    return g_settings_get_boolean(gsettings, paramName);
+}
+
+void setValueNow(const char *paramName, bool paramValue, const char *category)
+{
+    if (!checkParamExists(paramName, category)) {
+        return;
+    }
+
+    g_autoptr(GSettings) gsettings = g_settings_new(category);
+    g_settings_set_boolean(gsettings, paramName, paramValue);
+    g_settings_sync();
+}
 }
